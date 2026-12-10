@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>📓 Журнал сделок</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f4f6f8; color: #222; margin: 0; padding: 24px;
+  }
+  h1 { margin: 0 0 16px; font-size: 22px; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  .card {
+    background: #fff; border-radius: 10px; padding: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 16px; }
+  .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+  .flash.success { background: #e6f6ea; color: #1a7f37; }
+  .flash.error   { background: #fdecea; color: #c62828; }
+
+  form.add-trade {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr) auto;
+    gap: 10px;
+    align-items: end;
+  }
+  form.add-trade label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
+  form.add-trade input, form.add-trade select {
+    width: 100%; padding: 8px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 14px;
+  }
+  .btn {
+    padding: 9px 16px; border-radius: 6px; border: none;
+    cursor: pointer; font-size: 14px; font-weight: 500;
+  }
+  .btn-primary { background: #1a7f37; color: white; }
+  .btn-primary:hover { background: #156029; }
+  .btn-danger  { background: #fdecea; color: #c62828; padding: 4px 10px; font-size: 12px; }
+  .btn-danger:hover { background: #f9d7d3; }
+  .btn-secondary { background: #eef1f4; color: #333; text-decoration: none; display: inline-block; }
+  .btn-secondary:hover { background: #dfe4e9; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; }
+  th { background: #fafbfc; font-weight: 600; color: #444; font-size: 12px; }
+  tr:hover { background: #fafbfc; }
+  .win  { color: #1a7f37; font-weight: 600; }
+  .loss { color: #c62828; font-weight: 600; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    background: #f8fafb; border-radius: 8px; padding: 14px 16px;
+    border-left: 4px solid #1a7f37;
+  }
+  .stat.neg { border-left-color: #c62828; }
+  .stat .label { font-size: 12px; color: #666; }
+  .stat .value { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .actions { display: flex; gap: 8px; margin-bottom: 12px; }
+  .empty { color: #888; padding: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>📓 Журнал сделок</h1>
+
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}
+    <div class="flash {{ cat }}">{{ msg }}</div>
+  {% endfor %}
+
+  <!-- ==== Форма ==== -->
+  <div class="card">
+    <h2>➕ Добавить сделку</h2>
+    <form class="add-trade" method="post" action="{{ url_for('add') }}">
+      <div><label>Тикер</label><input name="symbol" required></div>
+      <div>
+        <label>Направление</label>
+        <select name="direction">
+          <option value="LONG">LONG</option>
+          <option value="SHORT">SHORT</option>
+        </select>
+      </div>
+      <div><label>Цена входа</label><input name="entry_price" required inputmode="decimal"></div>
+      <div><label>Цена выхода</label><input name="exit_price" required inputmode="decimal"></div>
+      <div><label>Количество</label><input name="quantity" required inputmode="decimal"></div>
+      <div><label>Комиссия</label><input name="fees" value="0" inputmode="decimal"></div>
+      <button class="btn btn-primary" type="submit">Добавить</button>
+      <div><label>Дата входа</label><input name="entry_date" type="datetime-local"></div>
+      <div><label>Дата выхода</label><input name="exit_date" type="datetime-local"></div>
+      <div style="grid-column: span 4"><label>Заметка</label><input name="notes"></div>
+    </form>
+  </div>
+
+  <!-- ==== Таблица ==== -->
+  <div class="card">
+    <div class="actions">
+      <a class="btn btn-secondary" href="{{ url_for('export') }}">📤 Экспорт в CSV</a>
+      <a class="btn btn-secondary" href="{{ url_for('demo') }}">🧪 Демо-данные</a>
+    </div>
+    {% if trades %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Тикер</th><th>Напр.</th>
+          <th>Вход</th><th>Выход</th><th>Кол-во</th>
+          <th>Дата</th><th>Комис.</th><th>P&L</th>
+          <th>Заметка</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in trades %}
+        <tr>
+          <td>{{ t.id }}</td>
+          <td><b>{{ t.symbol }}</b></td>
+          <td>{{ t.direction }}</td>
+          <td>{{ '%.2f'|format(t.entry_price) }}</td>
+          <td>{{ '%.2f'|format(t.exit_price) }}</td>
+          <td>{{ '%.4g'|format(t.quantity) }}</td>
+          <td>{{ t.entry_date.strftime('%Y-%m-%d') }}</td>
+          <td>{{ '%.2f'|format(t.fees) }}</td>
+          <td class="{{ 'win' if t.pnl > 0 else ('loss' if t.pnl < 0 else '') }}">
+            {{ '%+.2f'|format(t.pnl) }}
+          </td>
+          <td style="font-size:12px;color:#666">{{ t.notes }}</td>
+          <td>
+            <form method="post" action="{{ url_for('delete', tid=t.id) }}"
+                  onsubmit="return confirm('Удалить сделку #{{ t.id }}?')">
+              <button class="btn btn-danger" type="submit">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty">Сделок пока нет — добавь первую или нажми «Демо-данные».</div>
+    {% endif %}
+  </div>
+
+  <!-- ==== Статистика ==== -->
+  {% if stats.count > 0 %}
+  <div class="card">
+    <h2>📊 Статистика</h2>
+    <div class="stats-grid">
+      <div class="stat"><div class="label">Всего сделок</div><div class="value">{{ stats.count }}</div></div>
+      <div class="stat"><div class="label">Прибыльных</div><div class="value">{{ stats.wins }}</div></div>
+      <div class="stat neg"><div class="label">Убыточных</div><div class="value">{{ stats.losses }}</div></div>
+      <div class="stat"><div class="label">Win rate</div><div class="value">{{ '%.2f'|format(stats.win_rate) }}%</div></div>
+      <div class="stat {{ 'neg' if stats.total_pnl < 0 else '' }}">
+        <div class="label">Общий P&L</div>
+        <div class="value">{{ '%+.2f'|format(stats.total_pnl) }}</div>
+      </div>
+      <div class="stat"><div class="label">Средний P&L</div><div class="value">{{ '%+.2f'|format(stats.avg_pnl) }}</div></div>
+      <div class="stat"><div class="label">Средняя прибыль</div><div class="value">{{ '%+.2f'|format(stats.avg_win) }}</div></div>
+      <div class="stat neg"><div class="label">Средний убыток</div><div class="value">{{ '%+.2f'|format(stats.avg_loss) }}</div></div>
+      <div class="stat">
+        <div class="label">Profit factor</div>
+        <div class="value">{{ stats.profit_factor_display }}</div>
+      </div>
+      <div class="stat"><div class="label">Лучшая сделка</div><div class="value">{{ '%+.2f'|format(stats.best) }}</div></div>
+      <div class="stat neg"><div class="label">Худшая сделка</div><div class="value">{{ '%+.2f'|format(stats.worst) }}</div></div>
+      <div class="stat neg"><div class="label">Макс. просадка</div><div class="value">{{ '%.2f'|format(stats.max_drawdown) }}</div></div>
+    </div>
+  </div>
+
+  <!-- ==== График ==== -->
+  <div class="card">
+    <h2>📈 Equity curve</h2>
+    <canvas id="equityChart" height="90"></canvas>
+  </div>
+  <script>
+    const equity = {{ equity|tojson }};
+    new Chart(document.getElementById('equityChart'), {
+      type: 'line',
+      data: {
+        labels: equity.map((_, i) => i),
+        datasets: [{
+          label: 'Кумулятивный P&L',
+          data: equity,
+          borderColor: '#1a7f37',
+          backgroundColor: 'rgba(26,127,55,0.12)',
+          fill: true,
+          tension: 0.2,
+          pointRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  </script>
+  {% endif %}
+
+</div>
+</body>
+</html>
