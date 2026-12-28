@@ -5,74 +5,230 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>📓 Журнал сделок</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Тема применяется ДО отрисовки тела — без вспышки светлой темы -->
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('theme');
+      var prefersDark = window.matchMedia &&
+                        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = saved || (prefersDark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) { /* приватный режим — игнорируем */ }
+  })();
+</script>
+
 <style>
+  /* ============ Тема (CSS-переменные) ============ */
+  :root {
+    --bg:                #f4f6f8;
+    --card-bg:           #ffffff;
+    --text:              #222222;
+    --text-muted:        #666666;
+    --text-dim:          #888888;
+    --border:            #eeeeee;
+    --border-input:      #cccccc;
+    --th-bg:             #fafbfc;
+    --hover-bg:          #fafbfc;
+    --input-bg:          #ffffff;
+
+    --green:             #1a7f37;   /* текст/акценты (P&L, ссылки) */
+    --green-btn:         #1a7f37;   /* фон primary-кнопки */
+    --green-btn-hover:   #156029;
+    --red:               #c62828;
+
+    --flash-success-bg:  #e6f6ea;
+    --flash-success-fg:  #1a7f37;
+    --flash-error-bg:    #fdecea;
+    --flash-error-fg:    #c62828;
+
+    --btn-sec-bg:        #eef1f4;
+    --btn-sec-hover:     #dfe4e9;
+    --btn-danger-hover:  #f9d7d3;
+
+    --stat-bg:           #f8fafb;
+    --modal-bg:          #ffffff;
+    --overlay:           rgba(0, 0, 0, 0.45);
+    --drop-bg:           #fafbfc;
+    --drop-border:       #cfd6dd;
+    --shadow:            0 1px 4px rgba(0, 0, 0, 0.06);
+    --modal-shadow:      0 10px 40px rgba(0, 0, 0, 0.2);
+
+    --chart-border:      #1a7f37;
+    --chart-bg:          rgba(26, 127, 55, 0.12);
+    --chart-tick:        #666666;
+    --chart-grid:        #eeeeee;
+  }
+
+  [data-theme="dark"] {
+    --bg:                #121212;
+    --card-bg:           #1e1e1e;
+    --text:              #e0e0e0;
+    --text-muted:        #a0a0a0;
+    --text-dim:          #777777;
+    --border:            #2c2c2c;
+    --border-input:      #444444;
+    --th-bg:             #252525;
+    --hover-bg:          #252525;
+    --input-bg:          #2a2a2a;
+
+    --green:             #4ade80;
+    --green-btn:         #1a7f37;
+    --green-btn-hover:   #156029;
+    --red:               #f87171;
+
+    --flash-success-bg:  #1a3a24;
+    --flash-success-fg:  #86efac;
+    --flash-error-bg:    #3a1a1a;
+    --flash-error-fg:    #fca5a5;
+
+    --btn-sec-bg:        #2a2a2a;
+    --btn-sec-hover:     #383838;
+    --btn-danger-hover:  #4a2020;
+
+    --stat-bg:           #252525;
+    --modal-bg:          #1e1e1e;
+    --overlay:           rgba(0, 0, 0, 0.7);
+    --drop-bg:           #252525;
+    --drop-border:       #444444;
+    --shadow:            0 1px 4px rgba(0, 0, 0, 0.4);
+    --modal-shadow:      0 10px 40px rgba(0, 0, 0, 0.6);
+
+    --chart-border:      #4ade80;
+    --chart-bg:          rgba(74, 222, 128, 0.15);
+    --chart-tick:        #a0a0a0;
+    --chart-grid:        #2c2c2c;
+  }
+
+  /* ============ Базовое ============ */
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: #f4f6f8; color: #222; margin: 0; padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0; padding: 24px;
+    transition: background .15s, color .15s;
   }
-  h1 { margin: 0 0 16px; font-size: 22px; }
+  h1 { margin: 0; font-size: 22px; }
   .wrap { max-width: 1280px; margin: 0 auto; }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .theme-toggle {
+    background: var(--btn-sec-bg);
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text);
+    transition: background .15s;
+  }
+  .theme-toggle:hover { background: var(--btn-sec-hover); }
+
   .card {
-    background: #fff; border-radius: 10px; padding: 20px;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px;
+    background: var(--card-bg);
+    border-radius: 10px; padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+    transition: background .15s;
   }
   .card h2 { margin: 0 0 14px; font-size: 16px; }
-  .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
-  .flash.success { background: #e6f6ea; color: #1a7f37; }
-  .flash.error   { background: #fdecea; color: #c62828; }
+
+  .flash {
+    padding: 10px 14px; border-radius: 8px;
+    margin-bottom: 12px; font-size: 14px;
+  }
+  .flash.success { background: var(--flash-success-bg); color: var(--flash-success-fg); }
+  .flash.error   { background: var(--flash-error-bg);   color: var(--flash-error-fg); }
 
   .btn {
     padding: 9px 16px; border-radius: 6px; border: none;
     cursor: pointer; font-size: 14px; font-weight: 500;
+    transition: background .15s, color .15s;
   }
-  .btn-primary { background: #1a7f37; color: white; }
-  .btn-primary:hover { background: #156029; }
+  .btn-primary { background: var(--green-btn); color: #fff; }
+  .btn-primary:hover { background: var(--green-btn-hover); }
   .btn-primary:disabled { opacity: .6; cursor: default; }
-  .btn-danger  { background: #fdecea; color: #c62828; padding: 4px 10px; font-size: 12px; }
-  .btn-danger:hover { background: #f9d7d3; }
-  .btn-edit    { background: #eef1f4; color: #333; padding: 4px 10px; font-size: 12px; }
-  .btn-edit:hover { background: #dfe4e9; }
-  .btn-secondary { background: #eef1f4; color: #333; text-decoration: none; display: inline-block; }
-  .btn-secondary:hover { background: #dfe4e9; }
-  .btn-icon { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; line-height: 1; padding: 0 4px; }
-  .btn-icon:hover { color: #222; }
 
+  .btn-danger {
+    background: var(--flash-error-bg); color: var(--flash-error-fg);
+    padding: 4px 10px; font-size: 12px;
+  }
+  .btn-danger:hover { background: var(--btn-danger-hover); }
+
+  .btn-edit {
+    background: var(--btn-sec-bg); color: var(--text);
+    padding: 4px 10px; font-size: 12px;
+  }
+  .btn-edit:hover { background: var(--btn-sec-hover); }
+
+  .btn-secondary {
+    background: var(--btn-sec-bg); color: var(--text);
+    text-decoration: none; display: inline-block;
+  }
+  .btn-secondary:hover { background: var(--btn-sec-hover); }
+
+  .btn-icon {
+    background: none; border: none; font-size: 24px;
+    cursor: pointer; color: var(--text-muted); line-height: 1; padding: 0 4px;
+  }
+  .btn-icon:hover { color: var(--text); }
+
+  /* ============ Таблица ============ */
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; }
-  th { background: #fafbfc; font-weight: 600; color: #444; font-size: 12px; }
-  tr:hover { background: #fafbfc; }
-  .win  { color: #1a7f37; font-weight: 600; }
-  .loss { color: #c62828; font-weight: 600; }
+  th, td {
+    padding: 8px 10px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: var(--th-bg);
+    font-weight: 600; color: var(--text-muted); font-size: 12px;
+  }
+  tr:hover { background: var(--hover-bg); }
+  .win  { color: var(--green); font-weight: 600; }
+  .loss { color: var(--red);   font-weight: 600; }
   .row-actions { display: flex; gap: 4px; align-items: center; }
 
   .thumb {
     width: 44px; height: 44px; object-fit: cover;
-    border-radius: 4px; border: 1px solid #ddd; cursor: zoom-in;
+    border-radius: 4px; border: 1px solid var(--border-input);
+    cursor: zoom-in;
   }
-  .thumb:hover { border-color: #1a7f37; }
-  .no-screenshot { color: #bbb; }
+  .thumb:hover { border-color: var(--green); }
+  .no-screenshot { color: var(--text-dim); }
 
+  /* ============ Статистика ============ */
   .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px;
   }
   .stat {
-    background: #f8fafb; border-radius: 8px; padding: 14px 16px;
-    border-left: 4px solid #1a7f37;
+    background: var(--stat-bg);
+    border-radius: 8px; padding: 14px 16px;
+    border-left: 4px solid var(--green);
   }
-  .stat.neg { border-left-color: #c62828; }
-  .stat .label { font-size: 12px; color: #666; }
+  .stat.neg { border-left-color: var(--red); }
+  .stat .label { font-size: 12px; color: var(--text-muted); }
   .stat .value { font-size: 18px; font-weight: 700; margin-top: 4px; }
-  .actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-  .empty { color: #888; padding: 30px; text-align: center; }
 
-  /* ===== Modal ===== */
+  .actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .empty { color: var(--text-dim); padding: 30px; text-align: center; }
+
+  /* ============ Modal ============ */
   .modal-overlay {
     display: none;
     position: fixed; inset: 0;
-    background: rgba(0,0,0,0.45);
+    background: var(--overlay);
     z-index: 1000;
     align-items: center;
     justify-content: center;
@@ -80,14 +236,13 @@
   }
   .modal-overlay.open { display: flex; }
   .modal {
-    background: #fff;
+    background: var(--modal-bg);
+    color: var(--text);
     border-radius: 12px;
     padding: 24px;
-    max-width: 720px;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    max-width: 720px; width: 100%;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: var(--modal-shadow);
     animation: modalIn 0.15s ease-out;
   }
   @keyframes modalIn {
@@ -105,12 +260,18 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  form.add-trade label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
+  form.add-trade label {
+    font-size: 12px; color: var(--text-muted);
+    display: block; margin-bottom: 4px;
+  }
   form.add-trade input, form.add-trade select {
-    width: 100%; padding: 8px; border: 1px solid #ccc;
+    width: 100%; padding: 8px;
+    border: 1px solid var(--border-input);
     border-radius: 6px; font-size: 14px;
+    background: var(--input-bg); color: var(--text);
   }
   form.add-trade .full { grid-column: 1 / -1; }
+
   .modal-footer {
     grid-column: 1 / -1;
     display: flex; justify-content: flex-end; gap: 8px;
@@ -118,24 +279,24 @@
   }
   .modal-error {
     grid-column: 1 / -1;
-    background: #fdecea; color: #c62828;
+    background: var(--flash-error-bg); color: var(--flash-error-fg);
     padding: 8px 12px; border-radius: 6px; font-size: 14px;
   }
   .modal-error:empty { display: none; }
 
-  /* ===== Screenshot upload ===== */
+  /* ============ Скриншот-блок ============ */
   .screenshot-block { grid-column: 1 / -1; }
   .screenshot-drop {
-    border: 2px dashed #cfd6dd;
+    border: 2px dashed var(--drop-border);
     border-radius: 8px;
     padding: 12px;
     text-align: center;
-    color: #666;
+    color: var(--text-muted);
     font-size: 13px;
     transition: border-color .15s;
-    background: #fafbfc;
+    background: var(--drop-bg);
   }
-  .screenshot-drop:hover { border-color: #1a7f37; }
+  .screenshot-drop:hover { border-color: var(--green); }
   .screenshot-preview {
     position: relative;
     display: none;
@@ -143,33 +304,32 @@
     text-align: center;
   }
   .screenshot-preview img {
-    max-width: 100%;
-    max-height: 220px;
+    max-width: 100%; max-height: 220px;
     border-radius: 6px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--border-input);
   }
   .screenshot-remove {
     position: absolute; top: 6px; right: 6px;
-    background: rgba(255,255,255,0.95);
-    border: 1px solid #ddd;
+    background: var(--card-bg);
+    border: 1px solid var(--border-input);
     border-radius: 50%;
     width: 28px; height: 28px;
     font-size: 18px; line-height: 1;
     cursor: pointer;
-    color: #c62828;
+    color: var(--red);
   }
-  .screenshot-remove:hover { background: #fdecea; }
+  .screenshot-remove:hover { background: var(--flash-error-bg); }
   .screenshot-controls {
     display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
   }
   .screenshot-controls input[type=file] { flex: 1; min-width: 220px; }
-  .screenshot-hint { font-size: 12px; color: #888; }
+  .screenshot-hint { font-size: 12px; color: var(--text-dim); }
 
-  /* ===== Lightbox ===== */
+  /* ============ Lightbox ============ */
   .lightbox {
     display: none;
     position: fixed; inset: 0;
-    background: rgba(0,0,0,0.85);
+    background: rgba(0, 0, 0, 0.85);
     z-index: 2000;
     align-items: center; justify-content: center;
     padding: 20px;
@@ -178,7 +338,7 @@
   .lightbox.open { display: flex; }
   .lightbox img {
     max-width: 100%; max-height: 100%;
-    box-shadow: 0 0 40px rgba(0,0,0,0.5);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
     border-radius: 4px;
   }
 </style>
@@ -186,7 +346,14 @@
 <body>
 <div class="wrap">
 
-  <h1>📓 Журнал сделок</h1>
+  <div class="header-row">
+    <h1>📓 Журнал сделок</h1>
+    <button class="theme-toggle" type="button"
+            onclick="toggleTheme()"
+            aria-label="Сменить тему" title="Сменить тему">
+      <span id="themeIcon">🌙</span>
+    </button>
+  </div>
 
   {% for cat, msg in get_flashed_messages(with_categories=true) %}
     <div class="flash {{ cat }}">{{ msg }}</div>
@@ -247,7 +414,7 @@
               <span class="no-screenshot">—</span>
             {% endif %}
           </td>
-          <td style="font-size:12px;color:#666">{{ t.notes }}</td>
+          <td style="font-size:12px;color:var(--text-muted)">{{ t.notes }}</td>
           <td>
             <div class="row-actions">
               <button class="btn btn-edit" type="button" title="Редактировать"
@@ -301,26 +468,45 @@
   </div>
   <script>
     const equity = {{ equity|tojson }};
-    new Chart(document.getElementById('equityChart'), {
-      type: 'line',
-      data: {
-        labels: equity.map((_, i) => i),
-        datasets: [{
-          label: 'Кумулятивный P&L',
-          data: equity,
-          borderColor: '#1a7f37',
-          backgroundColor: 'rgba(26,127,55,0.12)',
-          fill: true,
-          tension: 0.2,
-          pointRadius: 3,
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
-      }
-    });
+    (function () {
+      const cs = getComputedStyle(document.documentElement);
+      const border = cs.getPropertyValue('--chart-border').trim();
+      const bg     = cs.getPropertyValue('--chart-bg').trim();
+      const tick   = cs.getPropertyValue('--chart-tick').trim();
+      const grid   = cs.getPropertyValue('--chart-grid').trim();
+
+      window.equityChart = new Chart(document.getElementById('equityChart'), {
+        type: 'line',
+        data: {
+          labels: equity.map((_, i) => i),
+          datasets: [{
+            label: 'Кумулятивный P&L',
+            data: equity,
+            borderColor: border,
+            backgroundColor: bg,
+            fill: true,
+            tension: 0.2,
+            pointRadius: 3,
+            pointBackgroundColor: border,
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { color: tick },
+              grid:  { color: grid },
+            },
+            x: {
+              ticks: { color: tick },
+              grid:  { color: grid },
+            },
+          }
+        }
+      });
+    })();
   </script>
   {% endif %}
 
@@ -384,6 +570,7 @@
 </div>
 
 <script>
+  // ---------- Элементы ----------
   const modal       = document.getElementById('addModal');
   const form        = document.getElementById('addForm');
   const errEl       = document.getElementById('modalError');
@@ -401,6 +588,44 @@
   const lightboxImg = document.getElementById('lightboxImg');
 
   let previewObjectUrl = null;
+
+  // ---------- Тема ----------
+  function toggleTheme() {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    const next = isDark ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    updateThemeIcon();
+    updateChartTheme();
+  }
+
+  function updateThemeIcon() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const icon = document.getElementById('themeIcon');
+    if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+  }
+
+  function updateChartTheme() {
+    if (!window.equityChart) return;
+    const cs = getComputedStyle(document.documentElement);
+    const border = cs.getPropertyValue('--chart-border').trim();
+    const bg     = cs.getPropertyValue('--chart-bg').trim();
+    const tick   = cs.getPropertyValue('--chart-tick').trim();
+    const grid   = cs.getPropertyValue('--chart-grid').trim();
+
+    const ds = window.equityChart.data.datasets[0];
+    ds.borderColor = border;
+    ds.backgroundColor = bg;
+    ds.pointBackgroundColor = border;
+
+    window.equityChart.options.scales.y.ticks.color = tick;
+    window.equityChart.options.scales.y.grid.color  = grid;
+    window.equityChart.options.scales.x.ticks.color = tick;
+    window.equityChart.options.scales.x.grid.color  = grid;
+
+    window.equityChart.update();
+  }
 
   // ---------- Модалка ----------
   function openModal(trade) {
@@ -423,7 +648,6 @@
       form.elements.notes.value       = trade.notes;
 
       if (trade.screenshot) {
-        // Показываем текущий скриншот с сервера
         previewImg.src = `/screenshot/${trade.id}?v=${trade.screenshot_ver || Date.now()}`;
         preview.style.display = 'block';
       }
@@ -461,7 +685,7 @@
     clearPreview();
   }
 
-  // ---------- Работа со скриншотом ----------
+  // ---------- Скриншот ----------
   function clearPreview() {
     if (previewObjectUrl) {
       URL.revokeObjectURL(previewObjectUrl);
@@ -493,7 +717,6 @@
     removeFlag.value = '1';
   });
 
-  // Вставка из буфера (Ctrl+V), работает только при открытой модалке
   document.addEventListener('paste', (e) => {
     if (!modal.classList.contains('open')) return;
     const items = e.clipboardData?.items || [];
@@ -515,10 +738,9 @@
     }
   });
 
-  // Drag & drop на зону
   dropZone.addEventListener('dragover', (e) => {
     e.preventDefault();
-    dropZone.style.borderColor = '#1a7f37';
+    dropZone.style.borderColor = 'var(--green)';
   });
   dropZone.addEventListener('dragleave', () => {
     dropZone.style.borderColor = '';
@@ -579,6 +801,9 @@
       submitBtn.disabled = false;
     }
   });
+
+  // ---------- Инициализация ----------
+  updateThemeIcon();
 </script>
 </body>
 </html>
