@@ -5,22 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>📓 Журнал сделок</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<!-- Тема применяется ДО отрисовки тела — без вспышки светлой темы -->
-<script>
-  (function () {
-    try {
-      var saved = localStorage.getItem('theme');
-      var prefersDark = window.matchMedia &&
-                        window.matchMedia('(prefers-color-scheme: dark)').matches;
-      var theme = saved || (prefersDark ? 'dark' : 'light');
-      document.documentElement.setAttribute('data-theme', theme);
-    } catch (e) { /* приватный режим — игнорируем */ }
-  })();
-</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
 
 <style>
-  /* ============ Тема (CSS-переменные) ============ */
+  /* ============ Тема ============ */
   :root {
     --bg:                #f4f6f8;
     --card-bg:           #ffffff;
@@ -33,8 +21,8 @@
     --hover-bg:          #fafbfc;
     --input-bg:          #ffffff;
 
-    --green:             #1a7f37;   /* текст/акценты (P&L, ссылки) */
-    --green-btn:         #1a7f37;   /* фон primary-кнопки */
+    --green:             #1a7f37;
+    --green-btn:         #1a7f37;
     --green-btn-hover:   #156029;
     --red:               #c62828;
 
@@ -59,6 +47,9 @@
     --chart-bg:          rgba(26, 127, 55, 0.12);
     --chart-tick:        #666666;
     --chart-grid:        #eeeeee;
+
+    --tab-active-bg:     #1a7f37;
+    --tab-active-fg:     #ffffff;
   }
 
   [data-theme="dark"] {
@@ -99,9 +90,11 @@
     --chart-bg:          rgba(74, 222, 128, 0.15);
     --chart-tick:        #a0a0a0;
     --chart-grid:        #2c2c2c;
+
+    --tab-active-bg:     #1a7f37;
+    --tab-active-fg:     #ffffff;
   }
 
-  /* ============ Базовое ============ */
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -118,9 +111,31 @@
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     flex-wrap: wrap;
   }
+  .header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+
+  .tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    background: var(--btn-sec-bg);
+    color: var(--text);
+    text-decoration: none;
+    transition: background .15s, color .15s;
+  }
+  .tab-btn:hover { background: var(--btn-sec-hover); }
+  .tab-btn.active {
+    background: var(--tab-active-bg);
+    color: var(--tab-active-fg);
+  }
+
   .theme-toggle {
     background: var(--btn-sec-bg);
     border: none;
@@ -154,6 +169,7 @@
     padding: 9px 16px; border-radius: 6px; border: none;
     cursor: pointer; font-size: 14px; font-weight: 500;
     transition: background .15s, color .15s;
+    text-decoration: none;
   }
   .btn-primary { background: var(--green-btn); color: #fff; }
   .btn-primary:hover { background: var(--green-btn-hover); }
@@ -173,7 +189,7 @@
 
   .btn-secondary {
     background: var(--btn-sec-bg); color: var(--text);
-    text-decoration: none; display: inline-block;
+    display: inline-block;
   }
   .btn-secondary:hover { background: var(--btn-sec-hover); }
 
@@ -205,6 +221,31 @@
   }
   .thumb:hover { border-color: var(--green); }
   .no-screenshot { color: var(--text-dim); }
+
+  /* ============ Тэги (бейджи в таблице) ============ */
+  .tag-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    margin: 1px 2px 1px 0;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .cat-Strategy    { background: #e0f2fe; color: #0369a1; }
+  .cat-Setup       { background: #dcfce7; color: #166534; }
+  .cat-Mistake     { background: #fee2e2; color: #b91c1c; }
+  .cat-ExitReason  { background: #fef3c7; color: #92400e; }
+  .cat-EntryModel  { background: #ede9fe; color: #6d28d9; }
+  .cat-Misc        { background: #f1f5f9; color: #475569; }
+
+  [data-theme="dark"] .cat-Strategy   { background: #0c4a6e; color: #7dd3fc; }
+  [data-theme="dark"] .cat-Setup      { background: #14532d; color: #86efac; }
+  [data-theme="dark"] .cat-Mistake    { background: #7f1d1d; color: #fca5a5; }
+  [data-theme="dark"] .cat-ExitReason { background: #78350f; color: #fcd34d; }
+  [data-theme="dark"] .cat-EntryModel { background: #4c1d95; color: #c4b5fd; }
+  [data-theme="dark"] .cat-Misc       { background: #334155; color: #cbd5e1; }
 
   /* ============ Статистика ============ */
   .stats-grid {
@@ -245,6 +286,7 @@
     box-shadow: var(--modal-shadow);
     animation: modalIn 0.15s ease-out;
   }
+  .modal.modal-wide { max-width: 860px; }
   @keyframes modalIn {
     from { transform: translateY(-10px); opacity: 0; }
     to   { transform: translateY(0);     opacity: 1; }
@@ -325,6 +367,96 @@
   .screenshot-controls input[type=file] { flex: 1; min-width: 220px; }
   .screenshot-hint { font-size: 12px; color: var(--text-dim); }
 
+  /* ============ Мультиселект тэгов ============ */
+  .tags-select-block { grid-column: 1 / -1; }
+  .tag-multiselect { position: relative; }
+  .tag-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    background: var(--input-bg);
+    cursor: text;
+  }
+  .tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #3b82f6;
+    color: #ffffff;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  [data-theme="dark"] .tag-chip { background: #2f80ed; }
+  .tag-chip-remove {
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    opacity: .8;
+    margin-left: 2px;
+    font-weight: 700;
+  }
+  .tag-chip-remove:hover { opacity: 1; }
+
+  .tag-search {
+    flex: 1;
+    min-width: 120px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    padding: 4px 0;
+  }
+  .tag-search::placeholder { color: var(--text-dim); }
+
+  .tag-dropdown {
+    display: none;
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(100% + 4px);
+    background: var(--modal-bg);
+    color: var(--text);
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 1200;
+    box-shadow: var(--shadow);
+  }
+  .tag-dropdown.open { display: block; }
+
+  .tag-option {
+    padding: 8px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .tag-option:hover { background: var(--hover-bg); }
+  .tag-option.selected { font-weight: 600; }
+  .tag-option .tag-option-check {
+    color: var(--green);
+    font-weight: 700;
+    visibility: hidden;
+  }
+  .tag-option.selected .tag-option-check { visibility: visible; }
+  .tag-option-empty {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: default;
+  }
+
   /* ============ Lightbox ============ */
   .lightbox {
     display: none;
@@ -341,178 +473,198 @@
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
     border-radius: 4px;
   }
+
+  /* ============ Настройки / Управление тэгами ============ */
+  .settings-card { max-width: 640px; }
+  .settings-desc {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+  .tag-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .tag-form-grid .full { grid-column: 1 / -1; }
+  .tag-form-grid label {
+    font-size: 12px; color: var(--text-muted);
+    display: block; margin-bottom: 4px;
+  }
+  .tag-form-grid input, .tag-form-grid select {
+    width: 100%; padding: 8px;
+    border: 1px solid var(--border-input);
+    border-radius: 6px; font-size: 14px;
+    background: var(--input-bg); color: var(--text);
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <div class="header-row">
-    <h1>📓 Журнал сделок</h1>
-    <button class="theme-toggle" type="button"
-            onclick="toggleTheme()"
-            aria-label="Сменить тему" title="Сменить тему">
-      <span id="themeIcon">🌙</span>
-    </button>
+    <div class="header-left">
+      <h1>📓 Журнал сделок</h1>
+      <div class="tabs">
+        <a class="tab-btn {{ 'active' if active_tab != 'settings' else '' }}"
+           href="{{ url_for('index') }}">📓 Журнал</a>
+        <a class="tab-btn {{ 'active' if active_tab == 'settings' else '' }}"
+           href="{{ url_for('index', tab='settings') }}">⚙️ Настройки</a>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="theme-toggle" type="button"
+              onclick="toggleTheme()"
+              aria-label="Сменить тему" title="Сменить тему">
+        <span id="themeIcon">🌙</span>
+      </button>
+    </div>
   </div>
 
   {% for cat, msg in get_flashed_messages(with_categories=true) %}
     <div class="flash {{ cat }}">{{ msg }}</div>
   {% endfor %}
 
-  <!-- ==== Таблица ==== -->
-  <div class="card">
-    <div class="actions">
-      <button class="btn btn-primary" type="button" onclick="openModal()">➕ Добавить сделку</button>
-      <a class="btn btn-secondary" href="{{ url_for('export') }}">📤 Экспорт в CSV</a>
-      <a class="btn btn-secondary" href="{{ url_for('demo') }}">🧪 Демо-данные</a>
+  <!-- ================= ВКЛАДКА: ЖУРНАЛ ================= -->
+  <div id="journalView" style="{{ 'display:none' if active_tab == 'settings' else '' }}">
+
+    <div class="card">
+      <div class="actions">
+        <button class="btn btn-primary" type="button" onclick="openModal()">➕ Добавить сделку</button>
+        <a class="btn btn-secondary" href="{{ url_for('export') }}">📤 Экспорт в CSV</a>
+        <a class="btn btn-secondary" href="{{ url_for('demo') }}">🧪 Демо-данные</a>
+      </div>
+
+      {% if trades %}
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Тикер</th><th>Напр.</th>
+            <th>Вход</th><th>Выход</th><th>Кол-во</th>
+            <th>Дата</th><th>Комис.</th><th>P&L</th>
+            <th>Тэги</th><th>Скрин</th>
+            <th>Заметка</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for t in trades %}
+          <tr
+            data-id="{{ t.id }}"
+            data-symbol="{{ t.symbol }}"
+            data-direction="{{ t.direction }}"
+            data-entry-price="{{ t.entry_price }}"
+            data-exit-price="{{ t.exit_price }}"
+            data-quantity="{{ t.quantity }}"
+            data-fees="{{ t.fees }}"
+            data-entry-date="{{ t.entry_date.strftime('%Y-%m-%dT%H:%M') }}"
+            data-exit-date="{{ t.exit_date.strftime('%Y-%m-%dT%H:%M') }}"
+            data-notes="{{ t.notes }}"
+            data-screenshot="{{ t.screenshot or '' }}"
+            data-screenshot-ver="{{ t.screenshot_ver or 0 }}"
+            data-tag-ids="{{ t.tag_ids|join(',') }}"
+          >
+            <td>{{ t.id }}</td>
+            <td><b>{{ t.symbol }}</b></td>
+            <td>{{ t.direction }}</td>
+            <td>{{ '%.2f'|format(t.entry_price) }}</td>
+            <td>{{ '%.2f'|format(t.exit_price) }}</td>
+            <td>{{ '%.4g'|format(t.quantity) }}</td>
+            <td>{{ t.entry_date.strftime('%Y-%m-%d') }}</td>
+            <td>{{ '%.2f'|format(t.fees) }}</td>
+            <td class="{{ 'win' if t.pnl > 0 else ('loss' if t.pnl < 0 else '') }}">
+              {{ '%+.2f'|format(t.pnl) }}
+            </td>
+            <td>
+              {% for tg in t.tags %}
+                <span class="tag-pill cat-{{ tg.category|replace(' ', '') }}"
+                      title="{{ tg.description }}">{{ tg.name }}</span>
+              {% else %}
+                <span class="no-screenshot">—</span>
+              {% endfor %}
+            </td>
+            <td>
+              {% if t.screenshot %}
+                <img src="{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}"
+                     class="thumb" alt="скриншот"
+                     onclick="openLightbox('{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}')">
+              {% else %}
+                <span class="no-screenshot">—</span>
+              {% endif %}
+            </td>
+            <td style="font-size:12px;color:var(--text-muted)">{{ t.notes }}</td>
+            <td>
+              <div class="row-actions">
+                <button class="btn btn-edit" type="button" title="Редактировать"
+                        onclick="openEditModal(this)">✏️</button>
+                <form method="post" action="{{ url_for('delete', tid=t.id) }}"
+                      onsubmit="return confirm('Удалить сделку #{{ t.id }}?')"
+                      style="display:inline">
+                  <button class="btn btn-danger" type="submit">Удалить</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty">Сделок пока нет — добавь первую или нажми «Демо-данные».</div>
+      {% endif %}
     </div>
 
-    {% if trades %}
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th><th>Тикер</th><th>Напр.</th>
-          <th>Вход</th><th>Выход</th><th>Кол-во</th>
-          <th>Дата</th><th>Комис.</th><th>P&L</th>
-          <th>Скрин</th>
-          <th>Заметка</th><th></th>
-        </tr>
-      </thead>
-      <tbody>
-      {% for t in trades %}
-        <tr
-          data-id="{{ t.id }}"
-          data-symbol="{{ t.symbol }}"
-          data-direction="{{ t.direction }}"
-          data-entry-price="{{ t.entry_price }}"
-          data-exit-price="{{ t.exit_price }}"
-          data-quantity="{{ t.quantity }}"
-          data-fees="{{ t.fees }}"
-          data-entry-date="{{ t.entry_date.strftime('%Y-%m-%dT%H:%M') }}"
-          data-exit-date="{{ t.exit_date.strftime('%Y-%m-%dT%H:%M') }}"
-          data-notes="{{ t.notes }}"
-          data-screenshot="{{ t.screenshot or '' }}"
-          data-screenshot-ver="{{ t.screenshot_ver or 0 }}"
-        >
-          <td>{{ t.id }}</td>
-          <td><b>{{ t.symbol }}</b></td>
-          <td>{{ t.direction }}</td>
-          <td>{{ '%.2f'|format(t.entry_price) }}</td>
-          <td>{{ '%.2f'|format(t.exit_price) }}</td>
-          <td>{{ '%.4g'|format(t.quantity) }}</td>
-          <td>{{ t.entry_date.strftime('%Y-%m-%d') }}</td>
-          <td>{{ '%.2f'|format(t.fees) }}</td>
-          <td class="{{ 'win' if t.pnl > 0 else ('loss' if t.pnl < 0 else '') }}">
-            {{ '%+.2f'|format(t.pnl) }}
-          </td>
-          <td>
-            {% if t.screenshot %}
-              <img src="{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}"
-                   class="thumb" alt="скриншот"
-                   onclick="openLightbox('{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}')">
-            {% else %}
-              <span class="no-screenshot">—</span>
-            {% endif %}
-          </td>
-          <td style="font-size:12px;color:var(--text-muted)">{{ t.notes }}</td>
-          <td>
-            <div class="row-actions">
-              <button class="btn btn-edit" type="button" title="Редактировать"
-                      onclick="openEditModal(this)">✏️</button>
-              <form method="post" action="{{ url_for('delete', tid=t.id) }}"
-                    onsubmit="return confirm('Удалить сделку #{{ t.id }}?')"
-                    style="display:inline">
-                <button class="btn btn-danger" type="submit">Удалить</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-      <div class="empty">Сделок пока нет — добавь первую или нажми «Демо-данные».</div>
+    {% if stats.count > 0 %}
+    <div class="card">
+      <h2>📊 Статистика</h2>
+      <div class="stats-grid">
+        <div class="stat"><div class="label">Всего сделок</div><div class="value">{{ stats.count }}</div></div>
+        <div class="stat"><div class="label">Прибыльных</div><div class="value">{{ stats.wins }}</div></div>
+        <div class="stat neg"><div class="label">Убыточных</div><div class="value">{{ stats.losses }}</div></div>
+        <div class="stat"><div class="label">Win rate</div><div class="value">{{ '%.2f'|format(stats.win_rate) }}%</div></div>
+        <div class="stat {{ 'neg' if stats.total_pnl < 0 else '' }}">
+          <div class="label">Общий P&L</div>
+          <div class="value">{{ '%+.2f'|format(stats.total_pnl) }}</div>
+        </div>
+        <div class="stat"><div class="label">Средний P&L</div><div class="value">{{ '%+.2f'|format(stats.avg_pnl) }}</div></div>
+        <div class="stat"><div class="label">Средняя прибыль</div><div class="value">{{ '%+.2f'|format(stats.avg_win) }}</div></div>
+        <div class="stat neg"><div class="label">Средний убыток</div><div class="value">{{ '%+.2f'|format(stats.avg_loss) }}</div></div>
+        <div class="stat">
+          <div class="label">Profit factor</div>
+          <div class="value">{{ stats.profit_factor_display }}</div>
+        </div>
+        <div class="stat"><div class="label">Лучшая сделка</div><div class="value">{{ '%+.2f'|format(stats.best) }}</div></div>
+        <div class="stat neg"><div class="label">Худшая сделка</div><div class="value">{{ '%+.2f'|format(stats.worst) }}</div></div>
+        <div class="stat neg"><div class="label">Макс. просадка</div><div class="value">{{ '%.2f'|format(stats.max_drawdown) }}</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📈 Equity curve</h2>
+      <canvas id="equityChart" height="90"></canvas>
+    </div>
     {% endif %}
+
   </div>
 
-  <!-- ==== Статистика ==== -->
-  {% if stats.count > 0 %}
-  <div class="card">
-    <h2>📊 Статистика</h2>
-    <div class="stats-grid">
-      <div class="stat"><div class="label">Всего сделок</div><div class="value">{{ stats.count }}</div></div>
-      <div class="stat"><div class="label">Прибыльных</div><div class="value">{{ stats.wins }}</div></div>
-      <div class="stat neg"><div class="label">Убыточных</div><div class="value">{{ stats.losses }}</div></div>
-      <div class="stat"><div class="label">Win rate</div><div class="value">{{ '%.2f'|format(stats.win_rate) }}%</div></div>
-      <div class="stat {{ 'neg' if stats.total_pnl < 0 else '' }}">
-        <div class="label">Общий P&L</div>
-        <div class="value">{{ '%+.2f'|format(stats.total_pnl) }}</div>
-      </div>
-      <div class="stat"><div class="label">Средний P&L</div><div class="value">{{ '%+.2f'|format(stats.avg_pnl) }}</div></div>
-      <div class="stat"><div class="label">Средняя прибыль</div><div class="value">{{ '%+.2f'|format(stats.avg_win) }}</div></div>
-      <div class="stat neg"><div class="label">Средний убыток</div><div class="value">{{ '%+.2f'|format(stats.avg_loss) }}</div></div>
-      <div class="stat">
-        <div class="label">Profit factor</div>
-        <div class="value">{{ stats.profit_factor_display }}</div>
-      </div>
-      <div class="stat"><div class="label">Лучшая сделка</div><div class="value">{{ '%+.2f'|format(stats.best) }}</div></div>
-      <div class="stat neg"><div class="label">Худшая сделка</div><div class="value">{{ '%+.2f'|format(stats.worst) }}</div></div>
-      <div class="stat neg"><div class="label">Макс. просадка</div><div class="value">{{ '%.2f'|format(stats.max_drawdown) }}</div></div>
+  <!-- ================= ВКЛАДКА: НАСТРОЙКИ ================= -->
+  <div id="settingsView" style="{{ 'display:none' if active_tab != 'settings' else '' }}">
+    <div class="card settings-card">
+      <h2>⚙️ Настройки</h2>
+      <p class="settings-desc">
+        Управление справочником тэгов: добавление, изменение и удаление.
+        Тэги можно назначать любой сделке в форме добавления/редактирования.
+      </p>
+      <a class="btn btn-primary"
+         href="{{ url_for('index', tab='settings', manage_tags=1) }}#tags">
+        🏷️ Управление тэгами
+      </a>
     </div>
   </div>
-
-  <!-- ==== График ==== -->
-  <div class="card">
-    <h2>📈 Equity curve</h2>
-    <canvas id="equityChart" height="90"></canvas>
-  </div>
-  <script>
-    const equity = {{ equity|tojson }};
-    (function () {
-      const cs = getComputedStyle(document.documentElement);
-      const border = cs.getPropertyValue('--chart-border').trim();
-      const bg     = cs.getPropertyValue('--chart-bg').trim();
-      const tick   = cs.getPropertyValue('--chart-tick').trim();
-      const grid   = cs.getPropertyValue('--chart-grid').trim();
-
-      window.equityChart = new Chart(document.getElementById('equityChart'), {
-        type: 'line',
-        data: {
-          labels: equity.map((_, i) => i),
-          datasets: [{
-            label: 'Кумулятивный P&L',
-            data: equity,
-            borderColor: border,
-            backgroundColor: bg,
-            fill: true,
-            tension: 0.2,
-            pointRadius: 3,
-            pointBackgroundColor: border,
-          }]
-        },
-        options: {
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: { color: tick },
-              grid:  { color: grid },
-            },
-            x: {
-              ticks: { color: tick },
-              grid:  { color: grid },
-            },
-          }
-        }
-      });
-    })();
-  </script>
-  {% endif %}
 
 </div>
 
-<!-- ===== Модальное окно (общее для «добавить» и «редактировать») ===== -->
+<!-- ===== Модальное окно сделки ===== -->
 <div class="modal-overlay" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
   <div class="modal">
     <div class="modal-header">
@@ -540,6 +692,19 @@
       <div><label>Дата выхода</label><input name="exit_date" type="datetime-local"></div>
       <div class="full"><label>Заметка</label><input name="notes"></div>
 
+      <!-- Мультиселект тэгов -->
+      <div class="tags-select-block">
+        <label>Тэги</label>
+        <div class="tag-multiselect" id="tagMultiselect">
+          <div class="tag-chips" id="tagChips">
+            <input type="text" id="tagSearch" class="tag-search" autocomplete="off">
+          </div>
+          <div class="tag-dropdown" id="tagDropdown"></div>
+        </div>
+        <div id="tagHiddenInputs"></div>
+      </div>
+
+      <!-- Скриншот -->
       <div class="screenshot-block">
         <label>Скриншот</label>
         <div class="screenshot-preview" id="screenshotPreview">
@@ -564,246 +729,106 @@
   </div>
 </div>
 
-<!-- ===== Лайтбокс для просмотра скриншота ===== -->
+<!-- ===== Модальное окно управления тэгами ===== -->
+<div class="modal-overlay" id="tagsModal" role="dialog" aria-modal="true" aria-labelledby="tagsModalTitle">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h2 id="tagsModalTitle">🏷️ Управление тэгами</h2>
+      <button class="btn-icon" type="button" onclick="closeTagsModal()" aria-label="Закрыть">&times;</button>
+    </div>
+
+    <form id="tagForm" method="post" action="{{ url_for('tag_add') }}" class="tag-form-grid">
+      <div class="full" id="tagFormTitle" style="font-weight:600;font-size:14px;">
+        ➕ Новый тэг
+      </div>
+      <div>
+        <label>Название</label>
+        <input name="name" id="tagNameInput" required autocomplete="off">
+      </div>
+      <div>
+        <label>Категория</label>
+        <select name="category" id="tagCategoryInput" required>
+          {% for cat in tag_categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="full">
+        <label>Описание</label>
+        <input name="description" id="tagDescInput" placeholder="Необязательно">
+      </div>
+      <div class="full" style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" id="tagCancelEditBtn"
+                style="display:none" onclick="resetTagForm()">Отмена</button>
+        <button type="submit" class="btn btn-primary" id="tagSubmitBtn">Добавить тэг</button>
+      </div>
+    </form>
+
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
+
+    {% if tags %}
+    <table>
+      <thead>
+        <tr>
+          <th>Название</th>
+          <th>Категория</th>
+          <th>Описание</th>
+          <th style="width:120px;">Действия</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for tg in tags %}
+        <tr>
+          <td><b>{{ tg.name }}</b></td>
+          <td>
+            <span class="tag-pill cat-{{ tg.category|replace(' ', '') }}">{{ tg.category }}</span>
+          </td>
+          <td style="font-size:12px;color:var(--text-muted)">{{ tg.description }}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn btn-edit" type="button"
+                      data-tag-id="{{ tg.id }}"
+                      data-tag-name="{{ tg.name }}"
+                      data-tag-category="{{ tg.category }}"
+                      data-tag-desc="{{ tg.description }}"
+                      onclick="editTag(this)">✏️</button>
+              <form method="post" action="{{ url_for('tag_delete', tid=tg.id) }}"
+                    onsubmit="return confirm('Удалить тэг «{{ tg.name }}»?')"
+                    style="display:inline">
+                <button class="btn btn-danger" type="submit">Удалить</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty">Тэгов пока нет — добавьте первый выше.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ===== Лайтбокс для скриншота ===== -->
 <div class="lightbox" id="lightbox" onclick="closeLightbox()">
   <img id="lightboxImg" src="" alt="">
 </div>
 
-<script>
-  // ---------- Элементы ----------
-  const modal       = document.getElementById('addModal');
-  const form        = document.getElementById('addForm');
-  const errEl       = document.getElementById('modalError');
-  const titleEl     = document.getElementById('addModalTitle');
-  const submitBtn   = document.getElementById('submitBtn');
-
-  const fileInput   = document.getElementById('screenshotFile');
-  const preview     = document.getElementById('screenshotPreview');
-  const previewImg  = document.getElementById('screenshotImg');
-  const removeBtn   = document.getElementById('screenshotRemove');
-  const removeFlag  = document.getElementById('removeScreenshotFlag');
-  const dropZone    = document.getElementById('screenshotDrop');
-
-  const lightbox    = document.getElementById('lightbox');
-  const lightboxImg = document.getElementById('lightboxImg');
-
-  let previewObjectUrl = null;
-
-  // ---------- Тема ----------
-  function toggleTheme() {
-    const html = document.documentElement;
-    const isDark = html.getAttribute('data-theme') === 'dark';
-    const next = isDark ? 'light' : 'dark';
-    html.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme', next); } catch (e) {}
-    updateThemeIcon();
-    updateChartTheme();
+<!-- ===== Данные с сервера для JS ===== -->
+<script id="app-data" type="application/json">
+{{ {
+  "tags": tags,
+  "equity": equity,
+  "manageTags": manage_tags,
+  "urls": {
+    "add": url_for('add'),
+    "editBase": url_for('edit', tid=0)[:-1],
+    "tagAdd": url_for('tag_add'),
+    "tagEditBase": url_for('tag_edit', tid=0)[:-1],
+    "screenshotBase": url_for('screenshot', tid=0)[:-1]
   }
-
-  function updateThemeIcon() {
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const icon = document.getElementById('themeIcon');
-    if (icon) icon.textContent = isDark ? '☀️' : '🌙';
-  }
-
-  function updateChartTheme() {
-    if (!window.equityChart) return;
-    const cs = getComputedStyle(document.documentElement);
-    const border = cs.getPropertyValue('--chart-border').trim();
-    const bg     = cs.getPropertyValue('--chart-bg').trim();
-    const tick   = cs.getPropertyValue('--chart-tick').trim();
-    const grid   = cs.getPropertyValue('--chart-grid').trim();
-
-    const ds = window.equityChart.data.datasets[0];
-    ds.borderColor = border;
-    ds.backgroundColor = bg;
-    ds.pointBackgroundColor = border;
-
-    window.equityChart.options.scales.y.ticks.color = tick;
-    window.equityChart.options.scales.y.grid.color  = grid;
-    window.equityChart.options.scales.x.ticks.color = tick;
-    window.equityChart.options.scales.x.grid.color  = grid;
-
-    window.equityChart.update();
-  }
-
-  // ---------- Модалка ----------
-  function openModal(trade) {
-    errEl.textContent = '';
-    clearPreview();
-
-    if (trade) {
-      titleEl.textContent   = `✏️ Редактировать сделку #${trade.id}`;
-      submitBtn.textContent = 'Сохранить';
-      form.action = `/edit/${trade.id}`;
-
-      form.elements.symbol.value      = trade.symbol;
-      form.elements.direction.value   = trade.direction;
-      form.elements.entry_price.value = trade.entry_price;
-      form.elements.exit_price.value  = trade.exit_price;
-      form.elements.quantity.value    = trade.quantity;
-      form.elements.fees.value        = trade.fees;
-      form.elements.entry_date.value  = trade.entry_date;
-      form.elements.exit_date.value   = trade.exit_date;
-      form.elements.notes.value       = trade.notes;
-
-      if (trade.screenshot) {
-        previewImg.src = `/screenshot/${trade.id}?v=${trade.screenshot_ver || Date.now()}`;
-        preview.style.display = 'block';
-      }
-    } else {
-      titleEl.textContent   = '➕ Добавить сделку';
-      submitBtn.textContent = 'Добавить';
-      form.action = '/add';
-      form.reset();
-    }
-
-    modal.classList.add('open');
-    setTimeout(() => form.elements.symbol.focus(), 60);
-  }
-
-  function openEditModal(btn) {
-    const row = btn.closest('tr');
-    openModal({
-      id:             row.dataset.id,
-      symbol:         row.dataset.symbol,
-      direction:      row.dataset.direction,
-      entry_price:    row.dataset.entryPrice,
-      exit_price:     row.dataset.exitPrice,
-      quantity:       row.dataset.quantity,
-      fees:           row.dataset.fees,
-      entry_date:     row.dataset.entryDate,
-      exit_date:      row.dataset.exitDate,
-      notes:          row.dataset.notes,
-      screenshot:     row.dataset.screenshot,
-      screenshot_ver: row.dataset.screenshotVer,
-    });
-  }
-
-  function closeModal() {
-    modal.classList.remove('open');
-    clearPreview();
-  }
-
-  // ---------- Скриншот ----------
-  function clearPreview() {
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl = null;
-    }
-    preview.style.display = 'none';
-    previewImg.removeAttribute('src');
-    fileInput.value = '';
-    removeFlag.value = '0';
-  }
-
-  function showFilePreview(file) {
-    if (!file || !file.type.startsWith('image/')) return;
-    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-    previewObjectUrl = URL.createObjectURL(file);
-    previewImg.src = previewObjectUrl;
-    preview.style.display = 'block';
-    removeFlag.value = '0';
-  }
-
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files[0];
-    if (file) showFilePreview(file);
-  });
-
-  removeBtn.addEventListener('click', () => {
-    fileInput.value = '';
-    clearPreview();
-    removeFlag.value = '1';
-  });
-
-  document.addEventListener('paste', (e) => {
-    if (!modal.classList.contains('open')) return;
-    const items = e.clipboardData?.items || [];
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (!file) continue;
-        try {
-          const dt = new DataTransfer();
-          dt.items.add(file);
-          fileInput.files = dt.files;
-          showFilePreview(file);
-          e.preventDefault();
-        } catch (err) {
-          console.error('paste:', err);
-        }
-        break;
-      }
-    }
-  });
-
-  dropZone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropZone.style.borderColor = 'var(--green)';
-  });
-  dropZone.addEventListener('dragleave', () => {
-    dropZone.style.borderColor = '';
-  });
-  dropZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropZone.style.borderColor = '';
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    try {
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      fileInput.files = dt.files;
-      showFilePreview(file);
-    } catch (err) {
-      console.error('drop:', err);
-    }
-  });
-
-  // ---------- Лайтбокс ----------
-  function openLightbox(url) {
-    lightboxImg.src = url;
-    lightbox.classList.add('open');
-  }
-  function closeLightbox() {
-    lightbox.classList.remove('open');
-    lightboxImg.removeAttribute('src');
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (lightbox.classList.contains('open')) closeLightbox();
-      else if (modal.classList.contains('open')) closeModal();
-    }
-  });
-
-  // ---------- Отправка формы ----------
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    errEl.textContent = '';
-    submitBtn.disabled = true;
-
-    try {
-      const resp = await fetch(form.action, {
-        method: 'POST',
-        body: new FormData(form),
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      });
-      const data = await resp.json();
-
-      if (data.ok) {
-        location.reload();
-      } else {
-        errEl.textContent = '❌ ' + (data.error || 'Не удалось сохранить');
-      }
-    } catch (err) {
-      errEl.textContent = '❌ Сетевая ошибка: ' + err.message;
-    } finally {
-      submitBtn.disabled = false;
-    }
-  });
-
-  // ---------- Инициализация ----------
-  updateThemeIcon();
+}|tojson }}
 </script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
