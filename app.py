@@ -8,7 +8,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from flask import (
     Flask, request, redirect, url_for, flash,
-    render_template, Response,
+    render_template, Response, jsonify,
 )
 
 app = Flask(__name__)
@@ -157,6 +157,7 @@ def index():
 
 @app.route("/add", methods=["POST"])
 def add():
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     try:
         symbol = request.form["symbol"].strip().upper()
         if not symbol:
@@ -175,10 +176,18 @@ def add():
 
         journal.add_trade(symbol, direction, entry, exit_, qty,
                           fees, notes, entry_dt, exit_dt)
+
+        # flash сохраняем в сессии — покажется после reload
         flash("✅ Сделка добавлена", "success")
+        if is_ajax:
+            return jsonify(ok=True)
+        return redirect(url_for("index"))
+
     except Exception as e:
+        if is_ajax:
+            return jsonify(ok=False, error=str(e)), 400
         flash(f"❌ Ошибка: {e}", "error")
-    return redirect(url_for("index"))
+        return redirect(url_for("index"))
 
 
 @app.route("/delete/<int:tid>", methods=["POST"])

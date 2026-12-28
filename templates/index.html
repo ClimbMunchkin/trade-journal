@@ -22,27 +22,19 @@
   .flash.success { background: #e6f6ea; color: #1a7f37; }
   .flash.error   { background: #fdecea; color: #c62828; }
 
-  form.add-trade {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr) auto;
-    gap: 10px;
-    align-items: end;
-  }
-  form.add-trade label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
-  form.add-trade input, form.add-trade select {
-    width: 100%; padding: 8px; border: 1px solid #ccc;
-    border-radius: 6px; font-size: 14px;
-  }
   .btn {
     padding: 9px 16px; border-radius: 6px; border: none;
     cursor: pointer; font-size: 14px; font-weight: 500;
   }
   .btn-primary { background: #1a7f37; color: white; }
   .btn-primary:hover { background: #156029; }
+  .btn-primary:disabled { opacity: .6; cursor: default; }
   .btn-danger  { background: #fdecea; color: #c62828; padding: 4px 10px; font-size: 12px; }
   .btn-danger:hover { background: #f9d7d3; }
   .btn-secondary { background: #eef1f4; color: #333; text-decoration: none; display: inline-block; }
   .btn-secondary:hover { background: #dfe4e9; }
+  .btn-icon { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; line-height: 1; padding: 0 4px; }
+  .btn-icon:hover { color: #222; }
 
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; }
@@ -63,8 +55,63 @@
   .stat.neg { border-left-color: #c62828; }
   .stat .label { font-size: 12px; color: #666; }
   .stat .value { font-size: 18px; font-weight: 700; margin-top: 4px; }
-  .actions { display: flex; gap: 8px; margin-bottom: 12px; }
+  .actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .empty { color: #888; padding: 30px; text-align: center; }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 720px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    animation: modalIn 0.15s ease-out;
+  }
+  @keyframes modalIn {
+    from { transform: translateY(-10px); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 16px;
+  }
+  .modal-header h2 { margin: 0; font-size: 18px; }
+
+  form.add-trade {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  form.add-trade label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
+  form.add-trade input, form.add-trade select {
+    width: 100%; padding: 8px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 14px;
+  }
+  form.add-trade .full { grid-column: 1 / -1; }
+  .modal-footer {
+    grid-column: 1 / -1;
+    display: flex; justify-content: flex-end; gap: 8px;
+    margin-top: 8px;
+  }
+  .modal-error {
+    grid-column: 1 / -1;
+    background: #fdecea; color: #c62828;
+    padding: 8px 12px; border-radius: 6px; font-size: 14px;
+  }
+  .modal-error:empty { display: none; }
 </style>
 </head>
 <body>
@@ -76,35 +123,14 @@
     <div class="flash {{ cat }}">{{ msg }}</div>
   {% endfor %}
 
-  <!-- ==== Форма ==== -->
-  <div class="card">
-    <h2>➕ Добавить сделку</h2>
-    <form class="add-trade" method="post" action="{{ url_for('add') }}">
-      <div><label>Тикер</label><input name="symbol" required></div>
-      <div>
-        <label>Направление</label>
-        <select name="direction">
-          <option value="LONG">LONG</option>
-          <option value="SHORT">SHORT</option>
-        </select>
-      </div>
-      <div><label>Цена входа</label><input name="entry_price" required inputmode="decimal"></div>
-      <div><label>Цена выхода</label><input name="exit_price" required inputmode="decimal"></div>
-      <div><label>Количество</label><input name="quantity" required inputmode="decimal"></div>
-      <div><label>Комиссия</label><input name="fees" value="0" inputmode="decimal"></div>
-      <button class="btn btn-primary" type="submit">Добавить</button>
-      <div><label>Дата входа</label><input name="entry_date" type="datetime-local"></div>
-      <div><label>Дата выхода</label><input name="exit_date" type="datetime-local"></div>
-      <div style="grid-column: span 4"><label>Заметка</label><input name="notes"></div>
-    </form>
-  </div>
-
   <!-- ==== Таблица ==== -->
   <div class="card">
     <div class="actions">
+      <button class="btn btn-primary" type="button" onclick="openModal()">➕ Добавить сделку</button>
       <a class="btn btn-secondary" href="{{ url_for('export') }}">📤 Экспорт в CSV</a>
       <a class="btn btn-secondary" href="{{ url_for('demo') }}">🧪 Демо-данные</a>
     </div>
+
     {% if trades %}
     <table>
       <thead>
@@ -202,5 +228,98 @@
   {% endif %}
 
 </div>
+
+<!-- ===== Модальное окно «Добавить сделку» ===== -->
+<div class="modal-overlay" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="addModalTitle">➕ Добавить сделку</h2>
+      <button class="btn-icon" type="button" onclick="closeModal()" aria-label="Закрыть">&times;</button>
+    </div>
+
+    <form class="add-trade" id="addForm" method="post" action="{{ url_for('add') }}">
+      <div class="modal-error" id="modalError"></div>
+
+      <div><label>Тикер</label><input name="symbol" required autocomplete="off"></div>
+      <div>
+        <label>Направление</label>
+        <select name="direction">
+          <option value="LONG">LONG</option>
+          <option value="SHORT">SHORT</option>
+        </select>
+      </div>
+      <div><label>Цена входа</label><input name="entry_price" required inputmode="decimal"></div>
+      <div><label>Цена выхода</label><input name="exit_price" required inputmode="decimal"></div>
+      <div><label>Количество</label><input name="quantity" required inputmode="decimal"></div>
+      <div><label>Комиссия</label><input name="fees" value="0" inputmode="decimal"></div>
+      <div><label>Дата входа</label><input name="entry_date" type="datetime-local"></div>
+      <div><label>Дата выхода</label><input name="exit_date" type="datetime-local"></div>
+      <div class="full"><label>Заметка</label><input name="notes"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+        <button type="submit" class="btn btn-primary">Добавить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const modal  = document.getElementById('addModal');
+  const form   = document.getElementById('addForm');
+  const errEl  = document.getElementById('modalError');
+
+  function openModal() {
+    errEl.textContent = '';
+    modal.classList.add('open');
+    // фокус на первое поле (чуть позже, чтобы анимация не мешала)
+    setTimeout(() => form.querySelector('input[name="symbol"]').focus(), 60);
+  }
+
+  function closeModal() {
+    modal.classList.remove('open');
+  }
+
+  // Клик по затемнению — закрыть
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  // Esc — закрыть
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+  });
+
+  // Отправка формы через AJAX
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.textContent = '';
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+
+    try {
+      const resp = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      const data = await resp.json();
+
+      if (data.ok) {
+        // Перезагружаем страницу — обновятся таблица, статистика и график,
+        // а flash-уведомление покажется сверху.
+        location.reload();
+      } else {
+        // Оставляем окно открытым, поля сохранены
+        errEl.textContent = '❌ ' + (data.error || 'Не удалось добавить сделку');
+      }
+    } catch (err) {
+      errEl.textContent = '❌ Сетевая ошибка: ' + err.message;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+</script>
 </body>
 </html>
