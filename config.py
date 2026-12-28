@@ -10,3 +10,7 @@ DB_CONFIG = dict(
 )
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret")
+
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/uploads")
+MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", str(5 * 1024 * 1024)))  # 5 МБ
+ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}

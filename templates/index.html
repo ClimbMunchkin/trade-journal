@@ -46,6 +46,13 @@
   .loss { color: #c62828; font-weight: 600; }
   .row-actions { display: flex; gap: 4px; align-items: center; }
 
+  .thumb {
+    width: 44px; height: 44px; object-fit: cover;
+    border-radius: 4px; border: 1px solid #ddd; cursor: zoom-in;
+  }
+  .thumb:hover { border-color: #1a7f37; }
+  .no-screenshot { color: #bbb; }
+
   .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -115,6 +122,65 @@
     padding: 8px 12px; border-radius: 6px; font-size: 14px;
   }
   .modal-error:empty { display: none; }
+
+  /* ===== Screenshot upload ===== */
+  .screenshot-block { grid-column: 1 / -1; }
+  .screenshot-drop {
+    border: 2px dashed #cfd6dd;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    color: #666;
+    font-size: 13px;
+    transition: border-color .15s;
+    background: #fafbfc;
+  }
+  .screenshot-drop:hover { border-color: #1a7f37; }
+  .screenshot-preview {
+    position: relative;
+    display: none;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  .screenshot-preview img {
+    max-width: 100%;
+    max-height: 220px;
+    border-radius: 6px;
+    border: 1px solid #ddd;
+  }
+  .screenshot-remove {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(255,255,255,0.95);
+    border: 1px solid #ddd;
+    border-radius: 50%;
+    width: 28px; height: 28px;
+    font-size: 18px; line-height: 1;
+    cursor: pointer;
+    color: #c62828;
+  }
+  .screenshot-remove:hover { background: #fdecea; }
+  .screenshot-controls {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .screenshot-controls input[type=file] { flex: 1; min-width: 220px; }
+  .screenshot-hint { font-size: 12px; color: #888; }
+
+  /* ===== Lightbox ===== */
+  .lightbox {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 2000;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 100%; max-height: 100%;
+    box-shadow: 0 0 40px rgba(0,0,0,0.5);
+    border-radius: 4px;
+  }
 </style>
 </head>
 <body>
@@ -141,6 +207,7 @@
           <th>ID</th><th>Тикер</th><th>Напр.</th>
           <th>Вход</th><th>Выход</th><th>Кол-во</th>
           <th>Дата</th><th>Комис.</th><th>P&L</th>
+          <th>Скрин</th>
           <th>Заметка</th><th></th>
         </tr>
       </thead>
@@ -157,6 +224,8 @@
           data-entry-date="{{ t.entry_date.strftime('%Y-%m-%dT%H:%M') }}"
           data-exit-date="{{ t.exit_date.strftime('%Y-%m-%dT%H:%M') }}"
           data-notes="{{ t.notes }}"
+          data-screenshot="{{ t.screenshot or '' }}"
+          data-screenshot-ver="{{ t.screenshot_ver or 0 }}"
         >
           <td>{{ t.id }}</td>
           <td><b>{{ t.symbol }}</b></td>
@@ -168,6 +237,15 @@
           <td>{{ '%.2f'|format(t.fees) }}</td>
           <td class="{{ 'win' if t.pnl > 0 else ('loss' if t.pnl < 0 else '') }}">
             {{ '%+.2f'|format(t.pnl) }}
+          </td>
+          <td>
+            {% if t.screenshot %}
+              <img src="{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}"
+                   class="thumb" alt="скриншот"
+                   onclick="openLightbox('{{ url_for('screenshot', tid=t.id) }}?v={{ t.screenshot_ver }}')">
+            {% else %}
+              <span class="no-screenshot">—</span>
+            {% endif %}
           </td>
           <td style="font-size:12px;color:#666">{{ t.notes }}</td>
           <td>
@@ -256,7 +334,8 @@
       <button class="btn-icon" type="button" onclick="closeModal()" aria-label="Закрыть">&times;</button>
     </div>
 
-    <form class="add-trade" id="addForm" method="post" action="{{ url_for('add') }}">
+    <form class="add-trade" id="addForm" method="post"
+          action="{{ url_for('add') }}" enctype="multipart/form-data">
       <div class="modal-error" id="modalError"></div>
 
       <div><label>Тикер</label><input name="symbol" required autocomplete="off"></div>
@@ -275,6 +354,22 @@
       <div><label>Дата выхода</label><input name="exit_date" type="datetime-local"></div>
       <div class="full"><label>Заметка</label><input name="notes"></div>
 
+      <div class="screenshot-block">
+        <label>Скриншот</label>
+        <div class="screenshot-preview" id="screenshotPreview">
+          <img id="screenshotImg" src="" alt="">
+          <button type="button" class="screenshot-remove" id="screenshotRemove"
+                  title="Убрать скриншот">×</button>
+        </div>
+        <div class="screenshot-drop" id="screenshotDrop">
+          Перетащите файл сюда, выберите файл или вставьте из буфера (<kbd>Ctrl</kbd>+<kbd>V</kbd>)
+        </div>
+        <div class="screenshot-controls">
+          <input type="file" name="screenshot" id="screenshotFile" accept="image/*">
+        </div>
+        <input type="hidden" name="remove_screenshot" id="removeScreenshotFlag" value="0">
+      </div>
+
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
         <button type="submit" class="btn btn-primary" id="submitBtn">Добавить</button>
@@ -283,20 +378,40 @@
   </div>
 </div>
 
-<script>
-  const modal     = document.getElementById('addModal');
-  const form      = document.getElementById('addForm');
-  const errEl     = document.getElementById('modalError');
-  const titleEl   = document.getElementById('addModalTitle');
-  const submitBtn = document.getElementById('submitBtn');
+<!-- ===== Лайтбокс для просмотра скриншота ===== -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="">
+</div>
 
+<script>
+  const modal       = document.getElementById('addModal');
+  const form        = document.getElementById('addForm');
+  const errEl       = document.getElementById('modalError');
+  const titleEl     = document.getElementById('addModalTitle');
+  const submitBtn   = document.getElementById('submitBtn');
+
+  const fileInput   = document.getElementById('screenshotFile');
+  const preview     = document.getElementById('screenshotPreview');
+  const previewImg  = document.getElementById('screenshotImg');
+  const removeBtn   = document.getElementById('screenshotRemove');
+  const removeFlag  = document.getElementById('removeScreenshotFlag');
+  const dropZone    = document.getElementById('screenshotDrop');
+
+  const lightbox    = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+
+  let previewObjectUrl = null;
+
+  // ---------- Модалка ----------
   function openModal(trade) {
     errEl.textContent = '';
+    clearPreview();
 
     if (trade) {
       titleEl.textContent   = `✏️ Редактировать сделку #${trade.id}`;
       submitBtn.textContent = 'Сохранить';
       form.action = `/edit/${trade.id}`;
+
       form.elements.symbol.value      = trade.symbol;
       form.elements.direction.value   = trade.direction;
       form.elements.entry_price.value = trade.entry_price;
@@ -306,6 +421,12 @@
       form.elements.entry_date.value  = trade.entry_date;
       form.elements.exit_date.value   = trade.exit_date;
       form.elements.notes.value       = trade.notes;
+
+      if (trade.screenshot) {
+        // Показываем текущий скриншот с сервера
+        previewImg.src = `/screenshot/${trade.id}?v=${trade.screenshot_ver || Date.now()}`;
+        preview.style.display = 'block';
+      }
     } else {
       titleEl.textContent   = '➕ Добавить сделку';
       submitBtn.textContent = 'Добавить';
@@ -320,31 +441,120 @@
   function openEditModal(btn) {
     const row = btn.closest('tr');
     openModal({
-      id:          row.dataset.id,
-      symbol:      row.dataset.symbol,
-      direction:   row.dataset.direction,
-      entry_price: row.dataset.entryPrice,
-      exit_price:  row.dataset.exitPrice,
-      quantity:    row.dataset.quantity,
-      fees:        row.dataset.fees,
-      entry_date:  row.dataset.entryDate,
-      exit_date:   row.dataset.exitDate,
-      notes:       row.dataset.notes,
+      id:             row.dataset.id,
+      symbol:         row.dataset.symbol,
+      direction:      row.dataset.direction,
+      entry_price:    row.dataset.entryPrice,
+      exit_price:     row.dataset.exitPrice,
+      quantity:       row.dataset.quantity,
+      fees:           row.dataset.fees,
+      entry_date:     row.dataset.entryDate,
+      exit_date:      row.dataset.exitDate,
+      notes:          row.dataset.notes,
+      screenshot:     row.dataset.screenshot,
+      screenshot_ver: row.dataset.screenshotVer,
     });
   }
 
   function closeModal() {
     modal.classList.remove('open');
+    clearPreview();
   }
 
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeModal();
+  // ---------- Работа со скриншотом ----------
+  function clearPreview() {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    preview.style.display = 'none';
+    previewImg.removeAttribute('src');
+    fileInput.value = '';
+    removeFlag.value = '0';
+  }
+
+  function showFilePreview(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = URL.createObjectURL(file);
+    previewImg.src = previewObjectUrl;
+    preview.style.display = 'block';
+    removeFlag.value = '0';
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) showFilePreview(file);
   });
 
+  removeBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    clearPreview();
+    removeFlag.value = '1';
+  });
+
+  // Вставка из буфера (Ctrl+V), работает только при открытой модалке
+  document.addEventListener('paste', (e) => {
+    if (!modal.classList.contains('open')) return;
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInput.files = dt.files;
+          showFilePreview(file);
+          e.preventDefault();
+        } catch (err) {
+          console.error('paste:', err);
+        }
+        break;
+      }
+    }
+  });
+
+  // Drag & drop на зону
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.style.borderColor = '#1a7f37';
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.style.borderColor = '';
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.style.borderColor = '';
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      showFilePreview(file);
+    } catch (err) {
+      console.error('drop:', err);
+    }
+  });
+
+  // ---------- Лайтбокс ----------
+  function openLightbox(url) {
+    lightboxImg.src = url;
+    lightbox.classList.add('open');
+  }
+  function closeLightbox() {
+    lightbox.classList.remove('open');
+    lightboxImg.removeAttribute('src');
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+    if (e.key === 'Escape') {
+      if (lightbox.classList.contains('open')) closeLightbox();
+      else if (modal.classList.contains('open')) closeModal();
+    }
   });
 
+  // ---------- Отправка формы ----------
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errEl.textContent = '';

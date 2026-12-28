@@ -1,8 +1,10 @@
 """Бизнес-логика: работа со сделками и статистикой."""
+import os
 from datetime import datetime
 
 from psycopg2.extras import RealDictCursor
 
+from config import UPLOAD_DIR
 from db import get_conn, wait_for_db, init_db
 
 
@@ -11,6 +13,7 @@ class TradeJournal:
         wait_for_db()
         init_db()
 
+    # ---------- запись ----------
     def add_trade(self, symbol, direction, entry, exit_, qty,
                   fees=0.0, notes="", entry_date=None, exit_date=None):
         entry_date = entry_date or datetime.now()
@@ -42,10 +45,45 @@ class TradeJournal:
                 return cur.rowcount
 
     def delete_trade(self, tid):
+        trade = self.get_trade(tid)
+        if not trade:
+            return 0
         with get_conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM trades WHERE id = %s", (tid,))
-                return cur.rowcount
+                rc = cur.rowcount
+        if trade.get("screenshot"):
+            self._delete_file(trade["screenshot"])
+        return rc
+
+    # ---------- скриншоты ----------
+    def set_screenshot(self, tid, filename):
+        """filename=None — очистить скриншот. Старый файл удаляется."""
+        trade = self.get_trade(tid)
+        old = trade.get("screenshot") if trade else None
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE trades SET screenshot = %s WHERE id = %s",
+                            (filename, tid))
+                rc = cur.rowcount
+        if old and old != filename:
+            self._delete_file(old)
+        return rc
+
+    @staticmethod
+    def _delete_file(filename):
+        path = os.path.join(UPLOAD_DIR, filename)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+    # ---------- чтение ----------
+    def get_trade(self, tid):
+        with get_conn() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute("SELECT * FROM trades WHERE id = %s", (tid,))
+                return cur.fetchone()
 
     def list_trades(self):
         with get_conn() as conn:
@@ -55,8 +93,18 @@ class TradeJournal:
         for r in rows:
             r["pnl"] = self._pnl(r["direction"], r["entry_price"],
                                  r["exit_price"], r["quantity"], r["fees"])
+            if r.get("screenshot"):
+                path = os.path.join(UPLOAD_DIR, r["screenshot"])
+                try:
+                    r["screenshot_ver"] = int(os.path.getmtime(path))
+                except OSError:
+                    r["screenshot_ver"] = 0
+                    r["screenshot"] = None
+            else:
+                r["screenshot_ver"] = 0
         return rows
 
+    # ---------- расчёты ----------
     @staticmethod
     def _pnl(direction, entry, exit_, qty, fees):
         return ((exit_ - entry) if direction == "LONG" else (entry - exit_)) * qty - fees

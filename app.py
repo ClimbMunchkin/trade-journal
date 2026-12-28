@@ -1,18 +1,23 @@
 """Flask-приложение: только маршруты. Вся логика — в journal.py."""
 import io
 import csv
+import os
+import secrets
 from datetime import datetime
 
 from flask import (
     Flask, request, redirect, url_for, flash,
-    render_template, Response, jsonify,
+    render_template, Response, jsonify, send_file, abort,
 )
 
-from config import SECRET_KEY
+from config import SECRET_KEY, UPLOAD_DIR, MAX_CONTENT_LENGTH, ALLOWED_EXTENSIONS
 from journal import journal
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
+app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
+
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 def _parse_trade_form():
@@ -40,6 +45,37 @@ def _parse_trade_form():
     return symbol, direction, entry, exit_, qty, fees, notes, entry_dt, exit_dt
 
 
+def _save_screenshot(file_obj):
+    """Сохраняет загруженный файл в UPLOAD_DIR под случайным именем."""
+    ext = os.path.splitext(file_obj.filename or "")[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        # Если расширение не указано — попробуем по mimetype
+        mime_ext = {
+            "image/png": ".png",
+            "image/jpeg": ".jpg",
+            "image/jpg": ".jpg",
+            "image/gif": ".gif",
+            "image/webp": ".webp",
+        }.get(file_obj.mimetype or "")
+        if not mime_ext:
+            raise ValueError("Недопустимый формат файла (png/jpg/gif/webp)")
+        ext = mime_ext
+
+    filename = f"{secrets.token_hex(8)}{ext}"
+    path = os.path.join(UPLOAD_DIR, filename)
+    file_obj.save(path)
+    return filename
+
+
+@app.errorhandler(413)
+def too_large(e):
+    msg = f"Файл слишком большой (макс. {MAX_CONTENT_LENGTH // (1024 * 1024)} МБ)"
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify(ok=False, error=msg), 413
+    flash(f"❌ {msg}", "error")
+    return redirect(url_for("index"))
+
+
 @app.route("/")
 def index():
     trades = journal.list_trades()
@@ -62,9 +98,16 @@ def index():
 def add():
     is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     try:
-        symbol, direction, entry, exit_, qty, fees, notes, entry_dt, exit_dt = _parse_trade_form()
-        journal.add_trade(symbol, direction, entry, exit_, qty,
-                          fees, notes, entry_dt, exit_dt)
+        (symbol, direction, entry, exit_, qty, fees, notes,
+         entry_dt, exit_dt) = _parse_trade_form()
+        tid = journal.add_trade(symbol, direction, entry, exit_, qty,
+                                fees, notes, entry_dt, exit_dt)
+
+        screenshot = request.files.get("screenshot")
+        if screenshot and screenshot.filename:
+            filename = _save_screenshot(screenshot)
+            journal.set_screenshot(tid, filename)
+
         flash("✅ Сделка добавлена", "success")
         if is_ajax:
             return jsonify(ok=True)
@@ -80,11 +123,21 @@ def add():
 def edit(tid):
     is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     try:
-        symbol, direction, entry, exit_, qty, fees, notes, entry_dt, exit_dt = _parse_trade_form()
+        (symbol, direction, entry, exit_, qty, fees, notes,
+         entry_dt, exit_dt) = _parse_trade_form()
         updated = journal.update_trade(tid, symbol, direction, entry, exit_, qty,
                                        fees, notes, entry_dt, exit_dt)
         if not updated:
             raise ValueError(f"Сделка #{tid} не найдена")
+
+        if request.form.get("remove_screenshot") == "1":
+            journal.set_screenshot(tid, None)
+
+        screenshot = request.files.get("screenshot")
+        if screenshot and screenshot.filename:
+            filename = _save_screenshot(screenshot)
+            journal.set_screenshot(tid, filename)
+
         flash(f"✏️ Сделка #{tid} обновлена", "success")
         if is_ajax:
             return jsonify(ok=True)
@@ -94,6 +147,17 @@ def edit(tid):
             return jsonify(ok=False, error=str(e)), 400
         flash(f"❌ Ошибка: {e}", "error")
         return redirect(url_for("index"))
+
+
+@app.route("/screenshot/<int:tid>")
+def screenshot(tid):
+    trade = journal.get_trade(tid)
+    if not trade or not trade.get("screenshot"):
+        abort(404)
+    path = os.path.join(UPLOAD_DIR, trade["screenshot"])
+    if not os.path.exists(path):
+        abort(404)
+    return send_file(path, max_age=0)
 
 
 @app.route("/delete/<int:tid>", methods=["POST"])

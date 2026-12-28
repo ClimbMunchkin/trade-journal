@@ -25,7 +25,7 @@ def wait_for_db(retries: int = 30, delay: int = 2) -> None:
 
 
 def init_db() -> None:
-    """Создаём таблицу trades, если её ещё нет."""
+    """Создаём таблицу trades, если её ещё нет, и добираем новые колонки."""
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -40,6 +40,12 @@ def init_db() -> None:
                     entry_date   TIMESTAMP        NOT NULL,
                     exit_date    TIMESTAMP        NOT NULL,
                     fees         DOUBLE PRECISION DEFAULT 0,
-                    notes        TEXT             DEFAULT ''
+                    notes        TEXT             DEFAULT '',
+                    screenshot   TEXT             DEFAULT NULL
                 )
+            """)
+            # Миграция для существующих таблиц (созданных до появления скриншотов)
+            cur.execute("""
+                ALTER TABLE trades
+                ADD COLUMN IF NOT EXISTS screenshot TEXT DEFAULT NULL
             """)
