@@ -31,6 +31,8 @@
   .btn-primary:disabled { opacity: .6; cursor: default; }
   .btn-danger  { background: #fdecea; color: #c62828; padding: 4px 10px; font-size: 12px; }
   .btn-danger:hover { background: #f9d7d3; }
+  .btn-edit    { background: #eef1f4; color: #333; padding: 4px 10px; font-size: 12px; }
+  .btn-edit:hover { background: #dfe4e9; }
   .btn-secondary { background: #eef1f4; color: #333; text-decoration: none; display: inline-block; }
   .btn-secondary:hover { background: #dfe4e9; }
   .btn-icon { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; line-height: 1; padding: 0 4px; }
@@ -42,6 +44,7 @@
   tr:hover { background: #fafbfc; }
   .win  { color: #1a7f37; font-weight: 600; }
   .loss { color: #c62828; font-weight: 600; }
+  .row-actions { display: flex; gap: 4px; align-items: center; }
 
   .stats-grid {
     display: grid;
@@ -143,7 +146,18 @@
       </thead>
       <tbody>
       {% for t in trades %}
-        <tr>
+        <tr
+          data-id="{{ t.id }}"
+          data-symbol="{{ t.symbol }}"
+          data-direction="{{ t.direction }}"
+          data-entry-price="{{ t.entry_price }}"
+          data-exit-price="{{ t.exit_price }}"
+          data-quantity="{{ t.quantity }}"
+          data-fees="{{ t.fees }}"
+          data-entry-date="{{ t.entry_date.strftime('%Y-%m-%dT%H:%M') }}"
+          data-exit-date="{{ t.exit_date.strftime('%Y-%m-%dT%H:%M') }}"
+          data-notes="{{ t.notes }}"
+        >
           <td>{{ t.id }}</td>
           <td><b>{{ t.symbol }}</b></td>
           <td>{{ t.direction }}</td>
@@ -157,10 +171,15 @@
           </td>
           <td style="font-size:12px;color:#666">{{ t.notes }}</td>
           <td>
-            <form method="post" action="{{ url_for('delete', tid=t.id) }}"
-                  onsubmit="return confirm('Удалить сделку #{{ t.id }}?')">
-              <button class="btn btn-danger" type="submit">Удалить</button>
-            </form>
+            <div class="row-actions">
+              <button class="btn btn-edit" type="button" title="Редактировать"
+                      onclick="openEditModal(this)">✏️</button>
+              <form method="post" action="{{ url_for('delete', tid=t.id) }}"
+                    onsubmit="return confirm('Удалить сделку #{{ t.id }}?')"
+                    style="display:inline">
+                <button class="btn btn-danger" type="submit">Удалить</button>
+              </form>
+            </div>
           </td>
         </tr>
       {% endfor %}
@@ -229,7 +248,7 @@
 
 </div>
 
-<!-- ===== Модальное окно «Добавить сделку» ===== -->
+<!-- ===== Модальное окно (общее для «добавить» и «редактировать») ===== -->
 <div class="modal-overlay" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
   <div class="modal">
     <div class="modal-header">
@@ -258,44 +277,77 @@
 
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
-        <button type="submit" class="btn btn-primary">Добавить</button>
+        <button type="submit" class="btn btn-primary" id="submitBtn">Добавить</button>
       </div>
     </form>
   </div>
 </div>
 
 <script>
-  const modal  = document.getElementById('addModal');
-  const form   = document.getElementById('addForm');
-  const errEl  = document.getElementById('modalError');
+  const modal     = document.getElementById('addModal');
+  const form      = document.getElementById('addForm');
+  const errEl     = document.getElementById('modalError');
+  const titleEl   = document.getElementById('addModalTitle');
+  const submitBtn = document.getElementById('submitBtn');
 
-  function openModal() {
+  function openModal(trade) {
     errEl.textContent = '';
+
+    if (trade) {
+      titleEl.textContent   = `✏️ Редактировать сделку #${trade.id}`;
+      submitBtn.textContent = 'Сохранить';
+      form.action = `/edit/${trade.id}`;
+      form.elements.symbol.value      = trade.symbol;
+      form.elements.direction.value   = trade.direction;
+      form.elements.entry_price.value = trade.entry_price;
+      form.elements.exit_price.value  = trade.exit_price;
+      form.elements.quantity.value    = trade.quantity;
+      form.elements.fees.value        = trade.fees;
+      form.elements.entry_date.value  = trade.entry_date;
+      form.elements.exit_date.value   = trade.exit_date;
+      form.elements.notes.value       = trade.notes;
+    } else {
+      titleEl.textContent   = '➕ Добавить сделку';
+      submitBtn.textContent = 'Добавить';
+      form.action = '/add';
+      form.reset();
+    }
+
     modal.classList.add('open');
-    // фокус на первое поле (чуть позже, чтобы анимация не мешала)
-    setTimeout(() => form.querySelector('input[name="symbol"]').focus(), 60);
+    setTimeout(() => form.elements.symbol.focus(), 60);
+  }
+
+  function openEditModal(btn) {
+    const row = btn.closest('tr');
+    openModal({
+      id:          row.dataset.id,
+      symbol:      row.dataset.symbol,
+      direction:   row.dataset.direction,
+      entry_price: row.dataset.entryPrice,
+      exit_price:  row.dataset.exitPrice,
+      quantity:    row.dataset.quantity,
+      fees:        row.dataset.fees,
+      entry_date:  row.dataset.entryDate,
+      exit_date:   row.dataset.exitDate,
+      notes:       row.dataset.notes,
+    });
   }
 
   function closeModal() {
     modal.classList.remove('open');
   }
 
-  // Клик по затемнению — закрыть
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeModal();
   });
 
-  // Esc — закрыть
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
   });
 
-  // Отправка формы через AJAX
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errEl.textContent = '';
-
-    const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
 
     try {
@@ -307,12 +359,9 @@
       const data = await resp.json();
 
       if (data.ok) {
-        // Перезагружаем страницу — обновятся таблица, статистика и график,
-        // а flash-уведомление покажется сверху.
         location.reload();
       } else {
-        // Оставляем окно открытым, поля сохранены
-        errEl.textContent = '❌ ' + (data.error || 'Не удалось добавить сделку');
+        errEl.textContent = '❌ ' + (data.error || 'Не удалось сохранить');
       }
     } catch (err) {
       errEl.textContent = '❌ Сетевая ошибка: ' + err.message;
