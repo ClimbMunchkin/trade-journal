@@ -543,9 +543,9 @@
       <table>
         <thead>
           <tr>
-            <th>ID</th><th>Тикер</th><th>Напр.</th>
+            <th>Дата</th><th>Тикер</th><th>Напр.</th>
             <th>Вход</th><th>Выход</th><th>Кол-во</th>
-            <th>Дата</th><th>Комис.</th><th>P&L</th>
+            <th>Комис.</th><th>P&L</th>
             <th>Тэги</th><th>Скрин</th>
             <th>Заметка</th><th></th>
           </tr>
@@ -567,13 +567,12 @@
             data-screenshot-ver="{{ t.screenshot_ver or 0 }}"
             data-tag-ids="{{ t.tag_ids|join(',') }}"
           >
-            <td>{{ t.id }}</td>
+            <td>{{ t.entry_date.strftime('%Y-%m-%d') }}</td>
             <td><b>{{ t.symbol }}</b></td>
             <td>{{ t.direction }}</td>
             <td>{{ '%.2f'|format(t.entry_price) }}</td>
             <td>{{ '%.2f'|format(t.exit_price) }}</td>
             <td>{{ '%.4g'|format(t.quantity) }}</td>
-            <td>{{ t.entry_date.strftime('%Y-%m-%d') }}</td>
             <td>{{ '%.2f'|format(t.fees) }}</td>
             <td class="{{ 'win' if t.pnl > 0 else ('loss' if t.pnl < 0 else '') }}">
               {{ '%+.2f'|format(t.pnl) }}
