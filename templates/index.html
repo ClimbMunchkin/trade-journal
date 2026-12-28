@@ -508,8 +508,10 @@
     <div class="header-left">
       <h1>📓 Журнал сделок</h1>
       <div class="tabs">
-        <a class="tab-btn {{ 'active' if active_tab != 'settings' else '' }}"
+        <a class="tab-btn {{ 'active' if active_tab not in ['settings', 'stats'] else '' }}"
            href="{{ url_for('index') }}">📓 Журнал</a>
+        <a class="tab-btn {{ 'active' if active_tab == 'stats' else '' }}"
+           href="{{ url_for('index', tab='stats') }}">📊 Статистика</a>
         <a class="tab-btn {{ 'active' if active_tab == 'settings' else '' }}"
            href="{{ url_for('index', tab='settings') }}">⚙️ Настройки</a>
       </div>
@@ -528,7 +530,7 @@
   {% endfor %}
 
   <!-- ================= ВКЛАДКА: ЖУРНАЛ ================= -->
-  <div id="journalView" style="{{ 'display:none' if active_tab == 'settings' else '' }}">
+  <div id="journalView" style="{{ 'display:none' if active_tab in ['settings', 'stats'] else '' }}">
 
     <div class="card">
       <div class="actions">
@@ -614,6 +616,10 @@
       {% endif %}
     </div>
 
+  </div>
+
+  <!-- ================= ВКЛАДКА: СТАТИСТИКА ================= -->
+  <div id="statsView" style="{{ 'display:none' if active_tab != 'stats' else '' }}">
     {% if stats.count > 0 %}
     <div class="card">
       <h2>📊 Статистика</h2>
@@ -643,8 +649,11 @@
       <h2>📈 Equity curve</h2>
       <canvas id="equityChart" height="90"></canvas>
     </div>
+    {% else %}
+      <div class="card">
+        <div class="empty">Сделок пока нет — добавьте сделки, чтобы увидеть статистику.</div>
+      </div>
     {% endif %}
-
   </div>
 
   <!-- ================= ВКЛАДКА: НАСТРОЙКИ ================= -->
